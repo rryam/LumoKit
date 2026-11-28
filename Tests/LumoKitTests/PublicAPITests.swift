@@ -6,10 +6,22 @@ import Foundation
 // MARK: - Public API Tests
 
 private actor MockEmbedder: VecturaEmbedder {
+    enum Failure: Error {
+        case queryUnavailable
+    }
+
     let dimension: Int = 2
+    let failingQuery: String?
+
+    init(failingQuery: String? = nil) {
+        self.failingQuery = failingQuery
+    }
 
     func embed(texts: [String]) async throws -> [[Float]] {
-        texts.map(embedding(for:))
+        if let failingQuery, texts.contains(failingQuery) {
+            throw Failure.queryUnavailable
+        }
+        return texts.map(embedding(for:))
     }
 
     private func embedding(for text: String) -> [Float] {
@@ -133,6 +145,36 @@ func testLumoKitCustomEmbedder() async throws {
     )
 
     try await lumoKit.resetDB()
+}
+
+@Test("LumoKit searches an empty collection without embedding the query")
+func testLumoKitEmptyCollectionSearch() async throws {
+    let storageDirectory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("lumo-empty-search-\(UUID().uuidString)", isDirectory: true)
+    defer {
+        try? FileManager.default.removeItem(at: storageDirectory)
+    }
+
+    let config = try VecturaConfig(name: "empty-search", directoryURL: storageDirectory, dimension: 2)
+    let query = "Unavailable query"
+    let lumoKit = try await LumoKit(config: config, embedder: MockEmbedder(failingQuery: query))
+
+    let initialResults = try await lumoKit.semanticSearch(query: query)
+    #expect(initialResults.isEmpty)
+    await #expect(throws: LumoKitError.invalidSearchParameters) {
+        _ = try await lumoKit.semanticSearch(query: query, numResults: 0)
+    }
+
+    let ids = try await lumoKit.addDocuments(texts: ["Team roadmap"])
+    let indexedResults = try await lumoKit.semanticSearch(query: "Team roadmap", threshold: 0)
+    #expect(indexedResults.map(\.id) == ids)
+    await #expect(throws: MockEmbedder.Failure.queryUnavailable) {
+        _ = try await lumoKit.semanticSearch(query: query)
+    }
+
+    try await lumoKit.deleteChunks(ids: ids)
+    let deletedResults = try await lumoKit.semanticSearchChunks(query: query)
+    #expect(deletedResults.isEmpty)
 }
 
 @Test("LumoKit source metadata")
