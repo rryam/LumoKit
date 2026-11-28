@@ -216,7 +216,8 @@ public final class LumoKit {
     ///   - query: The search query string
     ///   - numResults: Maximum number of results to return (must be > 0)
     ///   - threshold: Minimum similarity threshold (must be 0.0-1.0)
-    /// - Returns: Array of search results ordered by relevance
+    /// - Returns: Array of search results ordered by relevance. An empty collection returns
+    ///   an empty array without embedding the query.
     /// - Throws: `LumoKitError.invalidSearchParameters` if parameters are invalid
     public func semanticSearch(
         query: String,
@@ -228,6 +229,9 @@ public final class LumoKit {
         }
         guard (0.0...1.0).contains(threshold) else {
             throw LumoKitError.invalidSearchParameters
+        }
+        guard try await vectura.documentCount > 0 else {
+            return []
         }
         return try await vectura.search(query: .text(query), numResults: numResults, threshold: threshold)
     }

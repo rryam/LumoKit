@@ -95,7 +95,7 @@ Add LumoKit to your `Package.swift` using Swift Package Manager:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/rryam/LumoKit.git", from: "3.3.0")
+    .package(url: "https://github.com/rryam/LumoKit.git", from: "3.3.1")
 ]
 ```
 
